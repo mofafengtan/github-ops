@@ -1,6 +1,6 @@
 # github-ops
 
-一个零依赖、无 Cookie、可无人值守运行的 GitHub 自动化 CLI，也可以直接作为 AI Agent Skill 使用。
+一个无 Cookie、可无人值守运行的 GitHub 自动化工具集：保留原有 CLI 与 Agent Skill，并新增兼容官方 GitHub MCP 的增强服务器。
 
 支持两种认证方式：
 
@@ -20,17 +20,18 @@ REST API 与 Git 共用同一套凭据来源。PAT 模式下 `git clone/push` �
 - 搜索：仓库、代码、Issue/PR
 - 通用 REST：`ghub api METHOD PATH`，支持分页、查询参数和 dry-run
 - Git：clone、remote、push；支持 PAT HTTPS 和 App SSH
+- MCP：官方 GitHub MCP 工具原样透传，额外提供 Git clone/status/remote/push 和上游状态检查
 - Agent 友好：JSON/TSV 输出、字段裁剪、大输出落盘、明确的安全确认门禁
 
 ## 环境要求
 
-- Node.js 18+
+- Node.js 20+（直接运行 CLI 可用 Node.js 18+；MCP 和 npm 包依赖链要求 Node.js 20+）
 - `curl`
 - `git`
 - Bash（仅安装脚本需要；Windows 使用 Git Bash）
 - SSH 模式还需要 `ssh` 和 `ssh-keygen`
 
-无 npm 运行时依赖。
+CLI 本身不依赖 npm 包；MCP Server 使用 `@modelcontextprotocol/sdk`，运行 MCP 前需执行 `npm install`（或 `npm ci`）。MCP 依赖链要求 Node.js 20+，以避免已知安全漏洞。
 
 ## 快速开始
 
@@ -135,6 +136,58 @@ $GHUB git push ./checkout --upstream
 
 完整命令示例见 [references/operations.md](references/operations.md)。
 
+### 作为 MCP Server 使用
+
+MCP 模式保留现有 CLI/Skill，同时提供两类工具：
+
+- **官方工具透传**：工具名称、参数和返回结果保持原样，默认连接 GitHub 官方远程 MCP Server。
+- **本地 Git 增强**：`github_ops_git_clone`、`github_ops_git_status`、`github_ops_git_remote`、`github_ops_git_push`、`github_ops_mcp_status`。
+
+先安装依赖：
+
+```bash
+npm install
+```
+
+然后在支持 stdio MCP 的客户端中配置（路径替换为实际绝对路径）：
+
+```json
+{
+  "mcpServers": {
+    "github-ops": {
+      "command": "node",
+      "args": ["/absolute/path/github-ops/scripts/ghub-mcp.mjs"]
+    }
+  }
+}
+```
+
+Windows 路径示例：
+
+```json
+{
+  "mcpServers": {
+    "github-ops": {
+      "command": "node",
+      "args": ["C:\\tools\\github-ops\\scripts\\ghub-mcp.mjs"]
+    }
+  }
+}
+```
+
+PAT 通过客户端环境变量 `GITHUB_TOKEN` / `GH_TOKEN` 注入，或使用现有 `~/.config/github-ops/config.json`。不要把令牌写进 MCP 配置。
+
+常用环境变量：
+
+| 变量 | 用途 |
+| --- | --- |
+| `GHUB_MCP_URL` | 上游 MCP 地址，默认 `https://api.githubcopilot.com/mcp/` |
+| `GHUB_MCP_READ_ONLY=1` | 只暴露上游和自定义工具中明确标记为只读的工具 |
+| `GHUB_MCP_DISABLED=1` | 禁用官方透传，仅使用本地 Git 和状态工具 |
+| `GHUB_CONFIG_DIR` | 复用现有配置目录 |
+
+官方远程 MCP 需要 PAT；GitHub App installation token 继续用于 CLI 和 Git，不冒充 PAT 发送给官方 MCP。调用 `github_ops_mcp_status` 可查看连接状态、工具数量和最近错误。完整说明见 [references/mcp.md](references/mcp.md)。
+
 ### 作为 Agent Skill 使用
 
 将本仓库复制到 Agent 的 Skill 目录，例如：
@@ -160,7 +213,7 @@ ghub --help
 ## 实现方式
 
 ```text
-CLI / Agent
+CLI / Agent Skill
     |
     v
 ghub.mjs
@@ -170,6 +223,14 @@ ghub.mjs
     |-- command handlers: repo/file/branch/issue/pr/release/search
     |
     +-- git-credential.mjs: Git HTTPS credential helper
+
+MCP Client
+    |
+    v
+ghub-mcp.mjs (stdio)
+    |-- official names --------------------> GitHub official MCP (Streamable HTTP)
+    |-- github_ops_* Git tools ------------> git + credential helper
+    +-- github_ops_mcp_status -------------> upstream diagnostics
 ```
 
 ### 认证
@@ -189,7 +250,7 @@ PAT 模式优先级：`GITHUB_TOKEN` / `GH_TOKEN` > `config.json.token` > GitHub
 
 ### 网络与安全
 
-- REST 请求使用 `curl`，支持可选 SOCKS5 代理和直连回退。
+- REST 请求使用 `curl`，支持可选 SOCKS5 代理和直连回退；官方 MCP 透传使用 Node HTTPS，当前不走该 SOCKS5 配置。
 - HTTPS Git 通过 stdin/stdout 传递凭据，不把 token 放进 URL 或 `.git/config`。
 - HTTPS Git 隔离全局/系统 Git 配置，防止 URL 重写把认证流量导向第三方代理。
 - 删除仓库/文件/分支/Release、合并 PR、强制推送等操作要求显式确认。

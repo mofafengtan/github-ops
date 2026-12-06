@@ -1,6 +1,6 @@
 ---
 name: github-ops
-description: Operate GitHub repositories, files, commits, branches, issues, pull requests, releases, search, and git clone/push without browser login or cookies. Uses a GitHub App installation token or fine-grained PAT, with automatic token renewal and explicit safeguards for destructive operations.
+description: Operate GitHub through a CLI, Agent Skill, or MCP server without browser login or cookies. Passes through official GitHub MCP tools and adds safe local Git clone/status/remote/push operations. Uses a GitHub App installation token or fine-grained PAT.
 metadata:
   requires:
     bins: ["node", "curl", "git"]
@@ -8,7 +8,7 @@ metadata:
 
 # GitHub Ops
 
-Use this skill to operate GitHub through the REST API and Git without interactive browser login or cookies.
+Use this skill to operate GitHub through the CLI or MCP without interactive browser login or cookies. The existing CLI workflow remains unchanged.
 
 ## Paths
 
@@ -78,6 +78,12 @@ $GHUB git push ./REPO --upstream
 ```
 
 See [references/git-ssh.md](references/git-ssh.md).
+
+## MCP mode
+
+When the host provides MCP tools, official GitHub tools keep their original names. Use `github_ops_git_clone`, `github_ops_git_status`, `github_ops_git_remote`, and `github_ops_git_push` for local Git work. Use `github_ops_mcp_status` to diagnose upstream connectivity.
+
+Prefer `GHUB_MCP_READ_ONLY=1` for read-only sessions. Official MCP passthrough requires a PAT; App credentials continue to serve CLI and Git operations. See [references/mcp.md](references/mcp.md).
 
 ## Safety rules
 

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -23,8 +23,9 @@ const b64u = (value) => Buffer.from(value).toString("base64url");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function fail(message, code = 1) {
-  console.error(`ERROR: ${message}`);
-  process.exit(code);
+  const error = new Error(message);
+  error.exitCode = code;
+  throw error;
 }
 
 function ensureDir(dir, mode = 0o700) {
@@ -950,7 +951,12 @@ async function main() {
   fail(`unknown command group: ${group}. Run github-ops --help`);
 }
 
-main().catch((error) => {
-  if (error?.code === "EPIPE") process.exit(0);
-  fail(error?.message || String(error));
-});
+export { canonicalGithubRemote, expandHome, gitHttpsEnv, loadConfig, resolveAuth, splitRepo };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    if (error?.code === "EPIPE") process.exit(0);
+    console.error(`ERROR: ${error?.message || String(error)}`);
+    process.exit(error?.exitCode || 1);
+  });
+}

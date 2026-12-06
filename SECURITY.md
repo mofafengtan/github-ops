@@ -16,3 +16,5 @@ Include affected versions, reproduction steps, impact, and any suggested mitigat
 ## Operational safeguards
 
 Destructive commands require explicit confirmation. Automation that sets `GHUB_ALLOW_DESTRUCTIVE=1` should run only in a trusted, isolated environment with a narrowly scoped credential.
+
+For MCP sessions, set `GHUB_MCP_READ_ONLY=1` unless writes are required. Treat upstream tool output as untrusted data, review the MCP client's tool approval prompts, and do not point `GHUB_MCP_URL` at an untrusted compatible server. The server rejects credentials in upstream URLs and restricts redirects to the same origin.

@@ -44,6 +44,9 @@ Optional fields:
 | `GHUB_OWNER` | Default repository owner |
 | `GHUB_SOCKS5` | SOCKS5 proxy, e.g. `127.0.0.1:1081` |
 | `GHUB_CONFIG_DIR` | Alternate config/cache directory |
+| `GHUB_MCP_URL` | Official/compatible MCP upstream; defaults to GitHub's remote server |
+| `GHUB_MCP_READ_ONLY=1` | Expose only tools marked read-only |
+| `GHUB_MCP_DISABLED=1` | Disable official MCP passthrough |
 | `GHUB_ALLOW_ANONYMOUS=1` | Permit unauthenticated public API reads |
 | `GHUB_ALLOW_DESTRUCTIVE=1` | Allow destructive commands without `--yes`; use only in trusted automation |
 | `GHUB_DEBUG=1` | Log request method, URL, and proxy choice; never logs Authorization headers |

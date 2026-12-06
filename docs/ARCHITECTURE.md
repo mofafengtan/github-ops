@@ -2,16 +2,16 @@
 
 ## Overview
 
-`github-ops` is a single-process Node.js CLI. It has no runtime npm dependencies and talks to GitHub through `curl` and the `git` executable. This keeps it portable and makes every outbound operation visible to standard system tools.
+`github-ops` provides a Node.js CLI, an Agent Skill, and an MCP server. The CLI talks to GitHub through `curl` and the `git` executable and does not import the MCP SDK. The MCP server uses `@modelcontextprotocol/sdk` for stdio and Streamable HTTP transport.
 
 ```text
-argv
-  |
-  v
-parseArgs
-  |
-  +--> auth / whoami / rate
-  |
+argv                              MCP client
+  |                                | stdio
+  v                                v
+parseArgs                       ghub-mcp.mjs
+  |                                |-- official tools --> GitHub MCP
+  +--> auth / whoami / rate        |-- Git tools -------> git + credential helper
+  |                                +-- status ----------> diagnostics
   +--> api ----------------------> curl --------------------> api.github.com
   |
   +--> repo/file/branch/issue/pr/release/search
@@ -108,6 +108,14 @@ Without a PAT, `git clone` uses `git@github.com:OWNER/REPO.git`. The installer c
 
 `git push` detects a GitHub HTTPS origin and repairs proxy-wrapped GitHub URLs before pushing. Non-GitHub remotes are left unchanged.
 
+## MCP compatibility layer
+
+The stdio server lazily creates an MCP client for the official GitHub remote endpoint. It lists upstream tools on demand and forwards calls using the original tool name and arguments. Custom tools use the `github_ops_` prefix.
+
+`GHUB_MCP_READ_ONLY=1` filters both upstream and custom tools by `readOnlyHint`. `GHUB_MCP_DISABLED=1` keeps the local Git tools available without an upstream connection. Upstream failures never write to stdout and are exposed through `github_ops_mcp_status`.
+
+See [MCP reference](../references/mcp.md) for configuration and tool details.
+
 ## Safety model
 
 The CLI treats the following as destructive or state-changing and requires explicit confirmation:
@@ -124,5 +132,5 @@ The CLI does not automate browser login, cookie extraction, or password-manager 
 ## Platform notes
 
 - Windows: use Git Bash for `install.sh`; set `MSYS_NO_PATHCONV=1` when raw API paths begin with `/`.
-- macOS/Linux: Bash, `curl`, `git`, and Node.js are sufficient for PAT mode.
+- macOS/Linux: Bash, `curl`, `git`, and Node.js are sufficient for PAT-mode CLI usage. MCP mode requires Node.js 20+.
 - SSH mode requires `ssh-keygen`; the installer uses it only when SSH setup is enabled.
