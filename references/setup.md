@@ -1,18 +1,26 @@
 # Setup: PAT, GitHub App, installation, and SSH key
 
-## Option A: Fine-grained PAT
+## Option A: Browser-assisted Fine-grained PAT
 
-The simplest setup is a Fine-grained PAT:
-
-1. Create a token in GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens.
-2. Select the resource owner and only the repositories the agent should access.
-3. Grant only the required repository permissions. Common choices are Metadata (required), Contents, Issues, Pull requests, and Administration.
-4. Provide it through `GITHUB_TOKEN` / `GH_TOKEN` or `config.json.token`.
+The recommended first-time setup is:
 
 ```bash
-export GITHUB_TOKEN="your_token"
-node scripts/ghub.mjs auth status
+node scripts/ghub.mjs auth login
 ```
+
+The CLI opens GitHub's Fine-grained PAT creation page automatically. Select the resource owner, only the repositories the agent should access, and the minimum repository permissions. Common choices are Metadata (required), Contents, Issues, and Pull requests. Choose the shortest practical expiration.
+
+Paste the generated token back into the terminal. Input is hidden, the token is verified with `GET /user`, the login is saved as the default owner, and `config.json` is written with mode `600`. No browser cookie or session is read or stored.
+
+Useful variants:
+
+```bash
+node scripts/ghub.mjs auth login --no-browser
+node scripts/ghub.mjs auth login --classic
+printf '%s' "$GITHUB_TOKEN" | node scripts/ghub.mjs auth login --token-stdin --no-browser
+```
+
+Use `--classic` only when a Fine-grained PAT does not support the required endpoint. Environment variables `GITHUB_TOKEN` / `GH_TOKEN` remain supported and take precedence over the saved PAT. If they are set during login, the CLI prints a warning.
 
 No browser session or cookie is used by the CLI after the token is created.
 

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { runAuthLogin } from "./auth-login.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -82,6 +83,8 @@ function help() {
   console.log(`github-ops — GitHub App / PAT CLI (zero cookies, no gh dependency)
 
 Auth:
+  auth login [--classic] [--no-browser]  Open GitHub, verify a PAT, and save it securely
+  auth login --token-stdin              Read PAT from stdin for automation
   auth status [--json]                 Show auth source, App/installation, token TTL, permissions
   auth token [--quiet]                 Mint or reuse a token; print it only on explicit request
   auth reset                           Drop cached installation token
@@ -323,7 +326,7 @@ async function resolveAuth() {
   if (process.env.GHUB_ALLOW_ANONYMOUS === "1") return { kind: "anonymous", token: "", cfg };
   if (cfg.token) return { kind: "pat", token: cfg.token, cfg };
   if (!cfg.appId || !cfg.installationId) {
-    fail(`GitHub App credentials are not configured.\nRun: bash scripts/install.sh --app-id ID --installation-id ID --key-file PATH --owner USERNAME\nOr set GITHUB_TOKEN for PAT mode.`);
+    fail(`GitHub credentials are not configured.\nRun: ghub auth login\nOr set GITHUB_TOKEN / GH_TOKEN for PAT mode.`);
   }
   const cacheIdentity = `${API}|${cfg.appId}|${cfg.installationId}`;
   const cached = readJson(CACHE_FILE);
@@ -429,6 +432,20 @@ function dryRun(method, url, body) {
 
 async function cmdAuth(action, opts) {
   const cfg = loadConfig();
+  if (action === "login") {
+    if (opts.owner !== undefined && (typeof opts.owner !== "string" || !opts.owner.trim())) fail("--owner requires a non-empty login or organization");
+    const existing = readJson(CONFIG_FILE);
+    const result = await runAuthLogin({
+      classic: opts.classic === true,
+      noBrowser: opts.noBrowser === true,
+      tokenStdin: opts.tokenStdin === true,
+      owner: typeof opts.owner === "string" ? opts.owner.trim() : "",
+      verifyToken: async (token) => (await api("GET", "/user", { auth: { kind: "pat", token, cfg } })).data,
+      saveConfig: (token, owner) => writeJson(CONFIG_FILE, { ...existing, token, owner }),
+    });
+    emit(result, opts);
+    return;
+  }
   if (action === "app" || action === "installations") {
     if (!cfg.appId) fail(`auth ${action} requires a GitHub App ID (set GHUB_APP_ID or config.app_id)`);
     const jwt = mintAppJwt(cfg.appId, readPrivateKey(cfg));
@@ -470,7 +487,7 @@ async function cmdAuth(action, opts) {
     else emit(info, opts);
     return;
   }
-  fail(`unknown auth action: ${action}. Try: auth status|token|reset|whoami`);
+  fail(`unknown auth action: ${action}. Try: auth login|status|token|reset|whoami`);
 }
 
 async function cmdRepo(action, args, opts) {
@@ -953,7 +970,7 @@ async function main() {
 
 export { canonicalGithubRemote, expandHome, gitHttpsEnv, loadConfig, resolveAuth, splitRepo };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   main().catch((error) => {
     if (error?.code === "EPIPE") process.exit(0);
     console.error(`ERROR: ${error?.message || String(error)}`);

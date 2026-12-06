@@ -1,6 +1,6 @@
 {
   "name": "github-ops-cli",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Cookie-free GitHub CLI, Agent Skill, and MCP server with official GitHub MCP passthrough and enhanced Git operations",
   "type": "module",
   "bin": {
@@ -8,7 +8,7 @@
     "ghub-mcp": "scripts/ghub-mcp.mjs"
   },
   "scripts": {
-    "check": "node --check scripts/ghub.mjs && node --check scripts/git-credential.mjs && node --check scripts/mcp-git.mjs && node --check scripts/ghub-mcp.mjs",
+    "check": "node --check scripts/ghub.mjs && node --check scripts/auth-login.mjs && node --check scripts/git-credential.mjs && node --check scripts/mcp-git.mjs && node --check scripts/ghub-mcp.mjs",
     "test": "npm run check && node --test"
   },
   "engines": {

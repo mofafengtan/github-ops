@@ -35,38 +35,30 @@ CLI 本身不依赖 npm 包；MCP Server 使用 `@modelcontextprotocol/sdk`，�
 
 ## 快速开始
 
-### 方式一：Fine-grained PAT
+### 方式一：浏览器辅助 PAT 登录（推荐）
 
-1. 在 GitHub 创建 Fine-grained PAT，只授予实际需要的仓库权限。
-2. 推荐通过环境变量提供令牌：
-
-```bash
-export GITHUB_TOKEN="your_token"
-node scripts/ghub.mjs whoami
-```
-
-3. 也可以写入本地配置，避免每次设置环境变量：
+首次使用只需运行：
 
 ```bash
-mkdir -p ~/.config/github-ops
-chmod 700 ~/.config/github-ops
-cat > ~/.config/github-ops/config.json <<'JSON'
-{
-  "token": "your_token",
-  "owner": "your-username"
-}
-JSON
-chmod 600 ~/.config/github-ops/config.json
+node scripts/ghub.mjs auth login
 ```
 
-Windows PowerShell：
+命令会自动打开 GitHub 的 Fine-grained PAT 创建页。按页面提示选择资源 owner、仓库和最小权限，生成令牌后回到终端粘贴；输入不会回显。CLI 会在线验证令牌、自动获取用户名，并以权限 `600` 保存到 `~/.config/github-ops/config.json`。
 
-```powershell
-$env:GITHUB_TOKEN = "your_token"
-node .\scripts\ghub.mjs whoami
+常用选项：
+
+```bash
+# 浏览器无法自动打开时，手动访问打印的网址
+node scripts/ghub.mjs auth login --no-browser
+
+# 经典 PAT（仅当 Fine-grained PAT 不支持所需接口时）
+node scripts/ghub.mjs auth login --classic
+
+# CI / Agent 自动化：从标准输入读取令牌，不打开浏览器
+printf '%s' "$GITHUB_TOKEN" | node scripts/ghub.mjs auth login --token-stdin --no-browser
 ```
 
-> 不要把真实 token 写进仓库、Issue、日志或聊天记录。
+> 不要把真实 token 写进仓库、Issue、日志或聊天记录。PAT 过期后重新运行 `auth login` 即可；GitHub App 模式仍适合需要自动续期的服务器。
 
 ### 方式二：GitHub App
 

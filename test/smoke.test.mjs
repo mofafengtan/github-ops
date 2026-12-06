@@ -17,7 +17,7 @@ function run(args, options = {}) {
 test("CLI help exposes core command groups", () => {
   const result = run([cli, "--help"]);
   assert.equal(result.status, 0, result.stderr);
-  for (const text of ["Auth:", "Repositories & files:", "Issues & PRs:", "git clone"]) {
+  for (const text of ["Auth:", "auth login", "Repositories & files:", "Issues & PRs:", "git clone"]) {
     assert.match(result.stdout, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
 });
@@ -70,4 +70,32 @@ test("raw API rejects absolute URLs before authentication", () => {
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /absolute URLs are not allowed/);
+});
+
+test("login with empty stdin fails before making a request", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ghub-login-"));
+  try {
+    const result = run([cli, "auth", "login", "--token-stdin", "--no-browser"], {
+      input: "",
+      env: { ...process.env, GHUB_CONFIG_DIR: dir, GITHUB_TOKEN: "", GH_TOKEN: "" },
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Token is empty/);
+    assert.ok(!fs.existsSync(path.join(dir, "config.json")));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CLI entrypoint works through a directory junction or symlink", { skip: process.platform !== "win32" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ghub-link-"));
+  try {
+    const link = path.join(dir, "linked-package");
+    fs.symlinkSync(root, link, "junction");
+    const result = run([path.join(link, "scripts", "ghub.mjs"), "--help"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /auth login/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -104,7 +105,7 @@ class OfficialUpstream {
 
 export function createMcpServer({ upstream = new OfficialUpstream() } = {}) {
   const server = new Server(
-    { name: "github-ops", version: "1.1.0" },
+    { name: "github-ops", version: "1.2.0" },
     {
       capabilities: { tools: { listChanged: true } },
       instructions: "Official GitHub MCP tools keep their original names. github_ops_* tools add local Git operations and diagnostics. Destructive operations require explicit user approval.",
@@ -151,7 +152,7 @@ async function main() {
   await server.connect(new StdioServerTransport());
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   main().catch((err) => {
     console.error(`github-ops MCP: ${err.message}`);
     process.exit(1);

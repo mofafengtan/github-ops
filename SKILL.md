@@ -1,6 +1,6 @@
 ---
 name: github-ops
-description: Operate GitHub through a CLI, Agent Skill, or MCP server without browser login or cookies. Passes through official GitHub MCP tools and adds safe local Git clone/status/remote/push operations. Uses a GitHub App installation token or fine-grained PAT.
+description: Operate GitHub through a CLI, Agent Skill, or MCP server without browser login or cookies. Passes through official GitHub MCP tools and adds safe local Git clone/status/remote/push operations. Supports browser-assisted PAT login and GitHub App installation tokens.
 metadata:
   requires:
     bins: ["node", "curl", "git"]
@@ -24,9 +24,11 @@ The examples use a Qoder Skill path. Other agent products may use a different Sk
 
 Read [references/setup.md](references/setup.md).
 
+For the fastest first-time setup, run `$GHUB auth login`. It opens GitHub's Fine-grained PAT page, hides token input, verifies the token online, and saves it with mode `600`. Use `--no-browser` when a browser cannot be opened, or `--token-stdin` for automation.
+
 Choose one authentication mode:
 
-- **Fine-grained PAT:** set `GITHUB_TOKEN` / `GH_TOKEN`, or add `token` to `config.json`.
+- **Fine-grained PAT:** run `$GHUB auth login`, or set `GITHUB_TOKEN` / `GH_TOKEN`, or add `token` to `config.json`.
 - **GitHub App:** run `scripts/install.sh` with App ID, installation ID, PEM path, and default owner.
 
 Do not ask the user to paste private keys or tokens into chat. Ask for a local file path or environment variable name instead.

@@ -10,6 +10,7 @@ Include affected versions, reproduction steps, impact, and any suggested mitigat
 
 - Never commit `config.json`, `token-cache.json`, `.pem`, `.key`, or `.env` files.
 - Prefer environment variables or CI secrets for PATs.
+- `auth login` hides terminal input, verifies the PAT with GitHub before saving, and writes `config.json` with mode `600`. It does not read browser cookies or automate GitHub's authorization UI.
 - Use Fine-grained PATs with the smallest resource and permission scope.
 - Revoke and rotate any credential that may have been exposed.
 

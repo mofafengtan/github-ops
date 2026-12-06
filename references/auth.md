@@ -1,5 +1,20 @@
 # Authentication and token lifecycle
 
+## Browser-assisted PAT login
+
+```bash
+ghub auth login
+```
+
+The command opens `https://github.com/settings/personal-access-tokens/new`, prompts for the token with terminal echo disabled, verifies it with `GET /user`, and saves the token plus the detected login to `config.json` with mode `600`. It never reads browser cookies or automates GitHub's authorization UI.
+
+- `--no-browser`: print the URL instead of opening a browser.
+- `--classic`: open the classic PAT creation page instead.
+- `--token-stdin`: read the token from stdin for non-interactive automation.
+- `--owner LOGIN`: override the detected default owner, for example with an organization.
+
+A failed verification does not modify the existing configuration. If `GITHUB_TOKEN` or `GH_TOKEN` is set, it continues to take precedence and the login command prints a warning. PATs expire according to the expiration selected on GitHub; run `auth login` again to replace an expired token.
+
 ## App flow
 
 ```text
@@ -55,6 +70,7 @@ Optional fields:
 
 ```bash
 GHUB="node scripts/ghub.mjs"
+$GHUB auth login           # browser-assisted PAT setup
 $GHUB auth status          # identity, mode, permissions, token TTL
 $GHUB auth app             # App metadata via App JWT
 $GHUB auth installations   # find installation IDs
