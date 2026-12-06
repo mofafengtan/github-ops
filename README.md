@@ -1,68 +1,70 @@
-# 让 AI Agent 免登录、无 Cookie 操作 GitHub
+# Let AI agents operate GitHub without repeated login or cookies
 
-**github-ops** 把 GitHub API、官方 MCP 工具和 Git 操作封装成 CLI、Agent Skill 与 MCP Server。首次配置令牌后，Agent 可无人值守管理仓库、文件、Issue、PR、Release 和 Git 远程流程，不再反复要求浏览器登录或注入 Cookie。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-支持两种认证方式：
+**github-ops** turns the GitHub API, official MCP tools, and Git operations into a CLI, Agent Skill, and MCP Server. After a one-time token setup, agents can manage repositories, files, issues, pull requests, releases, and Git remotes unattended—without repeated browser login or cookie injection.
 
-- **GitHub App**：App ID + PEM 私钥 + Installation ID，自动签发、缓存并续期安装令牌。
-- **Fine-grained PAT**：通过环境变量或本地配置复用个人访问令牌。
+Two authentication modes are supported:
 
-REST API 与 Git 共用同一套凭据来源。PAT 模式下 `git clone/push` 默认走 HTTPS；App 模式下默认走 SSH over 443。
+- **GitHub App**: App ID + PEM private key + installation ID, with automatic token signing, caching, and renewal.
+- **Fine-grained PAT**: Reuse a personal access token from the environment or local configuration.
 
-## 功能
+REST API and Git operations share the same credential source. With a PAT, `git clone/push` defaults to HTTPS. With a GitHub App, Git defaults to SSH over port 443.
 
-- 仓库：列表、查询、创建、fork、编辑、归档、删除
-- 文件：读取、写入、删除、递归目录树
-- 分支：列表、创建、删除
-- Issue：查询、创建、编辑、评论
-- Pull Request：查询、创建、评论、评审、检查、diff、合并
-- Release：列表、查询、创建、上传资产、删除
-- 搜索：仓库、代码、Issue/PR
-- 通用 REST：`ghub api METHOD PATH`，支持分页、查询参数和 dry-run
-- Git：clone、remote、push；支持 PAT HTTPS 和 App SSH
-- MCP：官方 GitHub MCP 工具原样透传，额外提供 Git clone/status/remote/push 和上游状态检查
-- Agent 友好：JSON/TSV 输出、字段裁剪、大输出落盘、明确的安全确认门禁
+## Features
 
-## 环境要求
+- Repositories: list, get, create, fork, edit, archive, and delete
+- Files: read, write, delete, and recursive directory trees
+- Branches: list, create, and delete
+- Issues: list, get, create, edit, and comment
+- Pull requests: list, get, create, comment, review, checks, diff, and merge
+- Releases: list, get, create, upload assets, and delete
+- Search: repositories, code, issues, and pull requests
+- Generic REST: `ghub api METHOD PATH`, with pagination, query parameters, and dry-run support
+- Git: clone, inspect remotes, and push, using PAT HTTPS or App SSH
+- MCP: unchanged passthrough of official GitHub MCP tools, plus local Git clone/status/remote/push and upstream diagnostics
+- Agent-friendly output: JSON/TSV, field selection, large-output spillover, and explicit safety confirmations
 
-- Node.js 20+（直接运行 CLI 可用 Node.js 18+；MCP 和 npm 包依赖链要求 Node.js 20+）
+## Requirements
+
+- Node.js 20+ (the standalone CLI can run on Node.js 18+; the MCP and npm dependency chain require Node.js 20+)
 - `curl`
 - `git`
-- Bash（仅安装脚本需要；Windows 使用 Git Bash）
-- SSH 模式还需要 `ssh` 和 `ssh-keygen`
+- Bash (only the installer requires it; use Git Bash on Windows)
+- SSH mode also requires `ssh` and `ssh-keygen`
 
-CLI 本身不依赖 npm 包；MCP Server 使用 `@modelcontextprotocol/sdk`，运行 MCP 前需执行 `npm install`（或 `npm ci`）。MCP 依赖链要求 Node.js 20+，以避免已知安全漏洞。
+The CLI itself has no npm package dependencies. The MCP Server uses `@modelcontextprotocol/sdk`; run `npm install` (or `npm ci`) before using MCP. The MCP dependency chain requires Node.js 20+ to avoid known security vulnerabilities.
 
-## 快速开始
+## Quick start
 
-### 方式一：浏览器辅助 PAT 登录（推荐）
+### Option 1: Browser-assisted PAT login (recommended)
 
-首次使用只需运行：
+For first-time setup, run:
 
 ```bash
 node scripts/ghub.mjs auth login
 ```
 
-命令会自动打开 GitHub 的 Fine-grained PAT 创建页。按页面提示选择资源 owner、仓库和最小权限，生成令牌后回到终端粘贴；输入不会回显。CLI 会在线验证令牌、自动获取用户名，并以权限 `600` 保存到 `~/.config/github-ops/config.json`。
+The command opens GitHub's Fine-grained PAT creation page automatically. Select the resource owner, repositories, and minimum permissions on the page, then paste the generated token back into the terminal. Input is hidden. The CLI verifies the token online, detects the username, and saves the configuration to `~/.config/github-ops/config.json` with mode `600`.
 
-常用选项：
+Common options:
 
 ```bash
-# 浏览器无法自动打开时，手动访问打印的网址
+# Open the printed URL manually when a browser cannot be launched
 node scripts/ghub.mjs auth login --no-browser
 
-# 经典 PAT（仅当 Fine-grained PAT 不支持所需接口时）
+# Classic PAT, only when a Fine-grained PAT does not support the required endpoint
 node scripts/ghub.mjs auth login --classic
 
-# CI / Agent 自动化：从标准输入读取令牌，不打开浏览器
+# CI / agent automation: read the token from stdin without opening a browser
 printf '%s' "$GITHUB_TOKEN" | node scripts/ghub.mjs auth login --token-stdin --no-browser
 ```
 
-> 不要把真实 token 写进仓库、Issue、日志或聊天记录。PAT 过期后重新运行 `auth login` 即可；GitHub App 模式仍适合需要自动续期的服务器。
+> Never commit real tokens or paste them into issues, logs, or chat. Run `auth login` again when a PAT expires. GitHub App mode remains available for servers that need automatic token renewal.
 
-### 方式二：GitHub App
+### Option 2: GitHub App
 
-适合服务器、CI 和需要自动续期的长期自动化。App 安装令牌通常一小时过期，CLI 会自动缓存并在到期前续期。
+GitHub Apps are suitable for servers, CI, and long-running automation that needs automatic renewal. Installation tokens usually expire after one hour; the CLI caches them and renews them before expiry.
 
 ```bash
 bash scripts/install.sh \
@@ -72,18 +74,18 @@ bash scripts/install.sh \
   --owner your-username
 ```
 
-安装脚本会：
+The installer:
 
-- 校验 PEM 私钥；
-- 写入权限为 `600` 的配置文件；
-- 可选生成专用 SSH key；
-- 备份并更新 `~/.ssh/config`，使用 `ssh.github.com:443`。
+- Validates the PEM private key.
+- Writes the configuration file with mode `600`.
+- Optionally generates a dedicated SSH key.
+- Backs up and updates `~/.ssh/config` to use `ssh.github.com:443`.
 
-App 创建、权限和安装步骤见 [references/setup.md](references/setup.md)。
+See [references/setup.md](references/setup.md) for App creation, permissions, and installation steps.
 
-## 使用
+## Usage
 
-在本仓库根目录执行：
+Run from the repository root:
 
 ```bash
 GHUB="node scripts/ghub.mjs"
@@ -96,7 +98,7 @@ $GHUB file tree owner/repo --recursive --ref main --table
 $GHUB file get owner/repo README.md --ref main --raw
 ```
 
-创建分支并提交文件：
+Create a branch and commit a file:
 
 ```bash
 $GHUB file put owner/repo docs/example.md \
@@ -106,7 +108,7 @@ $GHUB file put owner/repo docs/example.md \
   --message "docs: add example"
 ```
 
-创建 Issue 和 PR：
+Create an issue and pull request:
 
 ```bash
 $GHUB issue create owner/repo --title "Bug" --body "Details"
@@ -118,30 +120,30 @@ $GHUB pr create owner/repo \
   --yes
 ```
 
-Git clone/push：
+Git clone and push:
 
 ```bash
-# PAT 模式默认 HTTPS；App 模式默认 SSH
+# PAT mode defaults to HTTPS; App mode defaults to SSH
 $GHUB git clone owner/repo ./checkout
 $GHUB git push ./checkout --upstream
 ```
 
-完整命令示例见 [references/operations.md](references/operations.md)。
+See [references/operations.md](references/operations.md) for more command examples.
 
-### 作为 MCP Server 使用
+### Use as an MCP Server
 
-MCP 模式保留现有 CLI/Skill，同时提供两类工具：
+MCP mode preserves the existing CLI and Skill while exposing two tool groups:
 
-- **官方工具透传**：工具名称、参数和返回结果保持原样，默认连接 GitHub 官方远程 MCP Server。
-- **本地 Git 增强**：`github_ops_git_clone`、`github_ops_git_status`、`github_ops_git_remote`、`github_ops_git_push`、`github_ops_mcp_status`。
+- **Official passthrough**: Tool names, arguments, and results are unchanged. The default upstream is GitHub's official remote MCP Server.
+- **Local Git enhancements**: `github_ops_git_clone`, `github_ops_git_status`, `github_ops_git_remote`, `github_ops_git_push`, and `github_ops_mcp_status`.
 
-先安装依赖：
+Install the dependencies first:
 
 ```bash
 npm install
 ```
 
-然后在支持 stdio MCP 的客户端中配置（路径替换为实际绝对路径）：
+Then configure an MCP client that supports stdio servers, replacing the path with the actual absolute path:
 
 ```json
 {
@@ -154,7 +156,7 @@ npm install
 }
 ```
 
-Windows 路径示例：
+Windows path example:
 
 ```json
 {
@@ -167,22 +169,22 @@ Windows 路径示例：
 }
 ```
 
-PAT 通过客户端环境变量 `GITHUB_TOKEN` / `GH_TOKEN` 注入，或使用现有 `~/.config/github-ops/config.json`。不要把令牌写进 MCP 配置。
+Provide the PAT through the client environment variables `GITHUB_TOKEN` / `GH_TOKEN`, or reuse the existing `~/.config/github-ops/config.json`. Never put tokens in MCP configuration.
 
-常用环境变量：
+Common environment variables:
 
-| 变量 | 用途 |
+| Variable | Purpose |
 | --- | --- |
-| `GHUB_MCP_URL` | 上游 MCP 地址，默认 `https://api.githubcopilot.com/mcp/` |
-| `GHUB_MCP_READ_ONLY=1` | 只暴露上游和自定义工具中明确标记为只读的工具 |
-| `GHUB_MCP_DISABLED=1` | 禁用官方透传，仅使用本地 Git 和状态工具 |
-| `GHUB_CONFIG_DIR` | 复用现有配置目录 |
+| `GHUB_MCP_URL` | Upstream MCP URL; defaults to `https://api.githubcopilot.com/mcp/` |
+| `GHUB_MCP_READ_ONLY=1` | Expose only upstream and custom tools explicitly marked read-only |
+| `GHUB_MCP_DISABLED=1` | Disable official passthrough and use only local Git/status tools |
+| `GHUB_CONFIG_DIR` | Reuse an existing configuration directory |
 
-官方远程 MCP 需要 PAT；GitHub App installation token 继续用于 CLI 和 Git，不冒充 PAT 发送给官方 MCP。调用 `github_ops_mcp_status` 可查看连接状态、工具数量和最近错误。完整说明见 [references/mcp.md](references/mcp.md)。
+The official remote MCP endpoint requires a PAT. GitHub App installation tokens continue to serve the CLI and Git tools and are not sent to the official MCP endpoint as PATs. Call `github_ops_mcp_status` to inspect connectivity, tool count, and the latest error. See [references/mcp.md](references/mcp.md) for details.
 
-### 作为 Agent Skill 使用
+### Use as an Agent Skill
 
-将本仓库复制到 Agent 的 Skill 目录，例如：
+Copy this repository into the agent's Skill directory, for example:
 
 ```text
 ~/.qoder/skills/github-ops/
@@ -190,11 +192,11 @@ PAT 通过客户端环境变量 `GITHUB_TOKEN` / `GH_TOKEN` 注入，或使用�
 ~/.agents/skills/github-ops/
 ```
 
-Skill 入口为 [SKILL.md](SKILL.md)，其中定义了认证、命令选择和安全边界。
+The Skill entry point is [SKILL.md](SKILL.md), which defines authentication, command selection, and safety boundaries.
 
-### 通过 npm 包形态使用
+### Use through npm
 
-仓库提供 `bin` 映射，可本地链接后使用 `ghub` 命令：
+The repository provides `bin` mappings. Link it locally to use the `ghub` command:
 
 ```bash
 npm install
@@ -202,7 +204,7 @@ npm link
 ghub --help
 ```
 
-## 实现方式
+## Implementation
 
 ```text
 CLI / Agent Skill
@@ -225,9 +227,9 @@ ghub-mcp.mjs (stdio)
     +-- github_ops_mcp_status -------------> upstream diagnostics
 ```
 
-### 认证
+### Authentication
 
-GitHub App 模式：
+GitHub App mode:
 
 ```text
 App ID + PEM
@@ -238,28 +240,28 @@ App ID + PEM
   -> automatic renewal before expiry
 ```
 
-PAT 模式优先级：`GITHUB_TOKEN` / `GH_TOKEN` > `config.json.token` > GitHub App。
+PAT precedence: `GITHUB_TOKEN` / `GH_TOKEN` > `config.json.token` > GitHub App.
 
-### 网络与安全
+### Network and security
 
-- REST 请求使用 `curl`，支持可选 SOCKS5 代理和直连回退；官方 MCP 透传使用 Node HTTPS，当前不走该 SOCKS5 配置。
-- HTTPS Git 通过 stdin/stdout 传递凭据，不把 token 放进 URL 或 `.git/config`。
-- HTTPS Git 隔离全局/系统 Git 配置，防止 URL 重写把认证流量导向第三方代理。
-- 删除仓库/文件/分支/Release、合并 PR、强制推送等操作要求显式确认。
-- 配置目录和 token 缓存使用限制性权限。
-- 默认不输出 token；`auth token --quiet` 仅供明确的 shell 管道使用。
+- REST requests use `curl`, with optional SOCKS5 proxy support and direct-connection fallback. Official MCP passthrough uses Node HTTPS and does not currently use that SOCKS5 setting.
+- HTTPS Git receives credentials through stdin/stdout; tokens are never placed in URLs or `.git/config`.
+- HTTPS Git isolates global/system Git configuration to prevent URL rewrites from redirecting authenticated traffic to third-party proxies.
+- Deleting repositories/files/branches/releases, merging pull requests, and force-pushing require explicit confirmation.
+- Configuration directories and token caches use restrictive permissions.
+- Tokens are not printed by default; `auth token --quiet` is only for explicit shell plumbing.
 
-更多细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for more details.
 
-## 安全建议
+## Security recommendations
 
-- 优先使用 Fine-grained PAT，并限制资源 owner 和仓库范围。
-- 只授予完成工作所需的权限。
-- 不要把 `config.json`、`token-cache.json`、`.pem` 或 `.env` 提交到 Git。
-- 在 CI 中使用 Secret 注入 `GITHUB_TOKEN`，不要写进 workflow 文件。
-- 定期轮换凭据；机器停用后撤销 App installation、PAT 和 SSH key。
+- Prefer Fine-grained PATs and restrict the resource owner and repository scope.
+- Grant only the permissions required for the task.
+- Never commit `config.json`, `token-cache.json`, `.pem`, or `.env`.
+- Inject `GITHUB_TOKEN` through CI secrets instead of writing it into workflow files.
+- Rotate credentials regularly and revoke App installations, PATs, and SSH keys when a machine is decommissioned.
 
-## 开发
+## Development
 
 ```bash
 npm install
@@ -267,8 +269,8 @@ npm test
 node scripts/ghub.mjs --help
 ```
 
-当前测试以语法检查和 CLI 冒烟测试为主；所有会修改云端状态的命令都应先在测试仓库中验证。
+Validate commands that modify cloud state against a test repository first.
 
-## 许可证
+## License
 
 [MIT](LICENSE)
