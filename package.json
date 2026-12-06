@@ -1,0 +1,24 @@
+{
+  "name": "github-ops-cli",
+  "version": "1.0.0",
+  "description": "Cookie-free GitHub automation CLI and agent skill using GitHub App or fine-grained PAT authentication",
+  "type": "module",
+  "bin": {
+    "ghub": "scripts/ghub.mjs"
+  },
+  "scripts": {
+    "check": "node --check scripts/ghub.mjs && node --check scripts/git-credential.mjs",
+    "test": "npm run check && node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "github",
+    "github-app",
+    "automation",
+    "cli",
+    "ai-agent"
+  ],
+  "license": "MIT"
+}
