@@ -1,6 +1,6 @@
-# github-ops
+# 让 AI Agent 免登录、无 Cookie 操作 GitHub
 
-一个无 Cookie、可无人值守运行的 GitHub 自动化工具集：保留原有 CLI 与 Agent Skill，并新增兼容官方 GitHub MCP 的增强服务器。
+**github-ops** 把 GitHub API、官方 MCP 工具和 Git 操作封装成 CLI、Agent Skill 与 MCP Server。首次配置令牌后，Agent 可无人值守管理仓库、文件、Issue、PR、Release 和 Git 远程流程，不再反复要求浏览器登录或注入 Cookie。
 
 支持两种认证方式：
 
